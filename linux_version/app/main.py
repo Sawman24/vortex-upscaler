@@ -4,6 +4,7 @@ import json
 import shutil
 import uvicorn
 import socket
+import subprocess
 from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
@@ -316,11 +317,16 @@ def start_server():
     uvicorn.run("main:app", host="0.0.0.0", port=port, log_level="warning")
 
 if __name__ == "__main__":
-    from bootstrapper import run_bootstrap
-    import importlib
-    
-    bootstrap_success = run_bootstrap()
-    if bootstrap_success:
+    if os.environ.get("DOCKER_ENV") == "true":
         start_server()
     else:
-        print("[-] Linux environment setup failed. Cannot start server.")
+        try:
+            from bootstrapper import run_bootstrap
+            bootstrap_success = run_bootstrap()
+        except ImportError:
+            bootstrap_success = False
+            
+        if bootstrap_success:
+            start_server()
+        else:
+            print("[-] Linux environment setup failed. Cannot start server.")

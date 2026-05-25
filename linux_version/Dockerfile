@@ -10,6 +10,9 @@ RUN apt-get update && apt-get install -y \
     ffmpeg \
     libvulkan1 \
     vulkan-tools \
+    libglx0 \
+    libegl1 \
+    libxext6 \
     wget \
     unzip \
     ca-certificates \
@@ -25,13 +28,14 @@ RUN mkdir -p bin input output temp app web
 # Download, extract and configure official Linux realesrgan-ncnn-vulkan binary
 RUN wget -qO /tmp/realesrgan.zip https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip \
     && unzip /tmp/realesrgan.zip -d /tmp/realesrgan_extract \
-    && cp -r /tmp/realesrgan_extract/realesrgan-ncnn-vulkan-20220424-ubuntu/* bin/ \
+    && cp -r /tmp/realesrgan_extract/* bin/ \
     && chmod +x bin/realesrgan-ncnn-vulkan \
     && rm -rf /tmp/realesrgan.zip /tmp/realesrgan_extract
 
 # Enable NVIDIA GPU capabilities (Compute, Graphics/Vulkan, Utility) inside Container
 ENV NVIDIA_VISIBLE_DEVICES=all
 ENV NVIDIA_DRIVER_CAPABILITIES=all,graphics,utility,compute
+ENV DOCKER_ENV=true
 
 # Copy application files
 COPY app/main.py app/
