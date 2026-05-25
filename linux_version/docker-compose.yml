@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  vortex-upscaler:
+    build: .
+    container_name: vortex-upscaler
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      # Map your host server directories to the container mounts
+      # Syntax: /host/path:/container/path
+      # Replace /mnt/hdd_source with your input HDD path, etc.
+      - /mnt/hdd_source:/input
+      - /mnt/hdd_upscaled:/output
+      - /home/yourusername/vortex_temp:/temp
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              # Enable CUDA, compute, utility, and Vulkan graphics passthrough
+              capabilities: [gpu, utility, compute, graphics]

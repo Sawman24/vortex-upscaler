@@ -1,0 +1,30 @@
+# Virtual Environments
+venv/
+.venv/
+linux_version/venv/
+
+# Compiled Executables & AI Weights (Auto-bootstrapped on launch)
+bin/
+linux_version/bin/
+
+# Media directories (User movies and results)
+input/
+output/
+linux_version/input/
+linux_version/output/
+
+# Temporary directories & logs
+temp/
+temp_downloads/
+linux_version/temp/
+linux_version/temp_downloads/
+
+# Python caches and metadata
+__pycache__/
+app/__pycache__/
+linux_version/app/__pycache__/
+.metadata_cache.json
+*.metadata_cache.json
+.metadata_cache.json
+.DS_Store
+Thumbs.db

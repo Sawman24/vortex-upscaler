@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vortex AI Video Upscaler</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Style Sheet -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Background glow elements -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+
+    <div class="app-container">
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="header-logo-section">
+                <div class="logo-icon"></div>
+                <div class="logo-text">
+                    <h1>VORTEX</h1>
+                    <span>AI Video Upscaler</span>
+                </div>
+            </div>
+            <div class="server-status">
+                <span class="status-dot online"></span>
+                <span class="status-text">GPU Acceleration Ready (RTX 3050)</span>
+            </div>
+        </header>
+
+        <!-- MAIN LAYOUT GRID -->
+        <main class="main-grid">
+            
+            <!-- LEFT PANEL: FILE INPUT & SETTINGS -->
+            <section class="left-panel">
+                <!-- VIDEO SELECTOR CARD -->
+                <div class="glass-card">
+                    <h2 class="section-title">1. Select Source Video</h2>
+                    
+                    <div class="video-picker-container">
+                        <select id="video-select" class="modern-select">
+                            <option value="" disabled selected>Scanning input folder...</option>
+                        </select>
+                        <button id="refresh-videos-btn" class="icon-btn" title="Rescan Input Folder">🔄</button>
+                    </div>
+                    
+                    <!-- Selected Video Details -->
+                    <div id="video-details" class="video-details-box hidden">
+                        <div class="detail-row">
+                            <span class="detail-label">Resolution</span>
+                            <span id="meta-res" class="detail-value">-</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Framerate</span>
+                            <span id="meta-fps" class="detail-value">-</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Duration</span>
+                            <span id="meta-dur" class="detail-value">-</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Size</span>
+                            <span id="meta-size" class="detail-value">-</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Empty folder helper -->
+                    <div id="empty-input-helper" class="helper-box hidden">
+                        <p class="helper-text">📥 Drop your DVD rips (<code>.vob</code>, <code>.mkv</code>, <code>.mp4</code>) in the <code>input/</code> folder of the workspace, then click Refresh!</p>
+                    </div>
+                </div>
+
+                <!-- SETTINGS CONFIGURATION CARD -->
+                <div class="glass-card mt-4">
+                    <h2 class="section-title">2. AI & Quality Settings</h2>
+                    
+                    <!-- Preset Selector -->
+                    <div class="settings-group">
+                        <label class="settings-label">Processing Preset</label>
+                        <div class="preset-buttons">
+                            <button class="preset-btn active" data-preset="1080p-high">1080p Super</button>
+                            <button class="preset-btn" data-preset="1080p-fluid">Fluid 60fps</button>
+                            <button class="preset-btn" data-preset="720p-fast">720p Fast</button>
+                        </div>
+                    </div>
+
+                    <!-- Model Choice -->
+                    <div class="settings-group">
+                        <label for="setting-model" class="settings-label">Upscaling AI Model</label>
+                        <select id="setting-model" class="modern-select">
+                            <option value="realesr-animevideov3" selected>Real-ESRGAN Video v3 (Ultra Fast - Recommended)</option>
+                            <option value="realesrgan-x4plus">Real-ESRGAN x4+ (General Video - High Quality)</option>
+                            <option value="realesrgan-x4plus-anime">Real-ESRGAN x4+ Anime (Cartoons/Anime)</option>
+                        </select>
+                    </div>
+
+                    <!-- Resolution Choice -->
+                    <div class="settings-group">
+                        <label for="setting-res" class="settings-label">Target Resolution</label>
+                        <select id="setting-res" class="modern-select">
+                            <option value="1080p">1080p (Full HD - Recommended)</option>
+                            <option value="720p">720p (HD - Faster Processing)</option>
+                            <option value="4K">4K (UHD - Ultra Quality)</option>
+                        </select>
+                    </div>
+
+                    <!-- Deinterlacing Mode -->
+                    <div class="settings-group">
+                        <label for="setting-deinterlace" class="settings-label">Deinterlacing (Fix DVD lines)</label>
+                        <select id="setting-deinterlace" class="modern-select">
+                            <option value="standard" selected>Standard (Deinterlaced Original FPS)</option>
+                            <option value="fluid">Fluid Motion (Double FPS e.g. 60fps)</option>
+                        </select>
+                        <span class="field-help">Smooth framerate deinterlacing makes motion look incredibly fluid.</span>
+                    </div>
+
+                    <!-- Aspect Ratio -->
+                    <div class="settings-group">
+                        <label for="setting-aspect" class="settings-label">Display Aspect Ratio</label>
+                        <select id="setting-aspect" class="modern-select">
+                            <option value="auto" selected>Auto (Auto-detect 16:9 or 4:3)</option>
+                            <option value="16:9">Force 16:9 Widescreen</option>
+                            <option value="4:3">Force 4:3 Standard (1440x1080)</option>
+                        </select>
+                    </div>
+
+                    <!-- Audio Mode -->
+                    <div class="settings-group">
+                        <label for="setting-audio" class="settings-label">Audio Stream Handling</label>
+                        <select id="setting-audio" class="modern-select">
+                            <option value="copy" selected>Lossless Copy (Copy original DVD Audio)</option>
+                            <option value="aac">Transcode to AAC Stereo (Highly compatible)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- CONTROL BUTTONS -->
+                <div class="action-buttons mt-4">
+                    <button id="preview-btn" class="sec-action-btn" disabled>
+                        <span class="btn-icon">👁️</span> Generate Quality Preview
+                    </button>
+                    <button id="start-btn" class="pri-action-btn" disabled>
+                        <span class="btn-icon">⚡</span> Start Upscale Process
+                    </button>
+                </div>
+            </section>
+
+            <!-- RIGHT PANEL: DYNAMIC VIEW (PROGRESS OR PREVIEW) -->
+            <section class="right-panel">
+                
+                <!-- VIEW TABS -->
+                <div class="tabs-header">
+                    <button id="tab-progress-btn" class="tab-btn active">Dashboard & Progress</button>
+                    <button id="tab-preview-btn" class="tab-btn">Before / After Preview</button>
+                </div>
+
+                <!-- DASHBOARD / PROGRESS VIEW -->
+                <div id="tab-progress" class="tab-content active">
+                    <!-- IDLE VIEW -->
+                    <div id="job-idle-view" class="job-state-container">
+                        <div class="idle-card">
+                            <div class="idle-icon">⚡</div>
+                            <h3>Ready to Upscale</h3>
+                            <p>Select a video from the list on the left, adjust your AI quality parameters, and click "Start Upscale Process" or "Generate Quality Preview".</p>
+                        </div>
+                    </div>
+
+                    <!-- PROCESSING ACTIVE VIEW -->
+                    <div id="job-active-view" class="job-state-container hidden">
+                        <div class="progress-header-grid">
+                            <div class="progress-ring-card">
+                                <div class="progress-ring-container">
+                                    <svg class="progress-ring" width="160" height="160">
+                                        <circle class="progress-ring__bg" stroke="rgba(255, 255, 255, 0.05)" stroke-width="8" fill="transparent" r="70" cx="80" cy="80"/>
+                                        <circle id="progress-indicator" class="progress-ring__circle" stroke="url(#progress-gradient)" stroke-width="8" fill="transparent" r="70" cx="80" cy="80"/>
+                                    </svg>
+                                    <div class="progress-text-overlay">
+                                        <span id="progress-percent">0%</span>
+                                        <span id="job-state-badge" class="state-badge">Running</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="stats-card">
+                                <h3 id="active-filename">movie_file.vob</h3>
+                                <div class="stats-grid">
+                                    <div class="stat-box">
+                                        <span class="stat-val" id="stat-speed">0.00 FPS</span>
+                                        <span class="stat-lbl">UPSCALING SPEED</span>
+                                    </div>
+                                    <div class="stat-box">
+                                        <span class="stat-val" id="stat-elapsed">00:00:00</span>
+                                        <span class="stat-lbl">ELAPSED TIME</span>
+                                    </div>
+                                    <div class="stat-box">
+                                        <span class="stat-val text-neon" id="stat-eta">00:00:00</span>
+                                        <span class="stat-lbl">ESTIMATED COMPLETION</span>
+                                    </div>
+                                    <div class="stat-box">
+                                        <span class="stat-val" id="stat-frames">0 / 0</span>
+                                        <span class="stat-lbl">FRAMES PROCESSING</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar & Linear Indicators -->
+                        <div class="progress-bar-container mt-4">
+                            <div class="linear-progress-track">
+                                <div id="linear-progress-bar" class="linear-progress-fill"></div>
+                            </div>
+                        </div>
+
+                        <!-- Controls during Upscaling -->
+                        <div class="process-controls-container mt-4">
+                            <button id="pause-btn" class="control-btn border-yellow text-yellow">
+                                ⏸️ Pause Upscale
+                            </button>
+                            <button id="resume-btn" class="control-btn border-green text-green hidden">
+                                ▶️ Resume Upscale
+                            </button>
+                            <button id="stop-btn" class="control-btn border-red text-red">
+                                ⏹️ Stop/Cancel Job
+                            </button>
+                        </div>
+
+                        <!-- Real-time Console Log Viewer -->
+                        <div class="console-card mt-4">
+                            <div class="console-header">
+                                <span>Real-time Upscaler Console Output</span>
+                                <span class="pulse-dot"></span>
+                            </div>
+                            <div id="console-logs" class="console-body">
+                                <div class="log-line text-muted">Awaiting pipeline start log stream...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BEFORE/AFTER PREVIEW VIEW -->
+                <div id="tab-preview" class="tab-content">
+                    <div id="preview-no-frame" class="job-state-container">
+                        <div class="idle-card">
+                            <div class="idle-icon">👁️</div>
+                            <h3>No Preview Generated Yet</h3>
+                            <p>To preview how the AI will upscale your video, select a video on the left and click the <strong>Generate Quality Preview</strong> button.</p>
+                            <p class="small text-muted mt-2">This will instantly extract a 480i frame from the video, run the AI 4x upscale model using your RTX 3050 GPU, and create a side-by-side comparison slider below.</p>
+                        </div>
+                    </div>
+
+                    <!-- Split Comparison Slider Container -->
+                    <div id="preview-slider-view" class="preview-container-box hidden">
+                        <div class="preview-explanation">
+                            <h3>🔍 Interactive Quality Comparison</h3>
+                            <p>Drag the slider bar left and right to compare the original 480i DVD deinterlaced frame (left) with the Vortex 4x AI Upscaled progressive frame (right).</p>
+                        </div>
+
+                        <!-- The Image Slider Element -->
+                        <div class="comparison-slider" id="image-comparison-slider">
+                            <!-- Upscaled Image (Base) -->
+                            <img id="preview-img-upscaled" class="slider-image base-image" src="" alt="AI Upscaled Frame">
+                            
+                            <!-- Original Image (Resize Wrapper) -->
+                            <div class="resize-wrapper" id="slider-resize-wrapper">
+                                <img id="preview-img-original" class="slider-image original-image" src="" alt="Original Frame">
+                            </div>
+                            
+                            <!-- Labels -->
+                            <div class="slider-label label-original">ORIGINAL 480i (Deinterlaced)</div>
+                            <div class="slider-label label-upscaled">VORTEX AI 4x (upscaled)</div>
+                            
+                            <!-- Drag Handle -->
+                            <div class="slider-handle" id="slider-drag-handle">
+                                <div class="handle-line"></div>
+                                <div class="handle-circle">
+                                    <span class="handle-arrow pointer-left">◀</span>
+                                    <span class="handle-arrow pointer-right">▶</span>
+                                </div>
+                                <div class="handle-line"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+        </main>
+
+        <!-- GALLERY SECTION (COMPLETED JOBS) -->
+        <section class="gallery-section mt-6">
+            <h2 class="section-title">🎉 Completed Upscaled Videos (Output Directory)</h2>
+            <div id="outputs-grid" class="outputs-grid">
+                <!-- Dynamic cards populated here -->
+                <div class="empty-gallery-card">
+                    <p>No upscaled videos found in your <code>output/</code> directory yet. Start a job to fill this gallery!</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SVG Gradients for Progress Ring -->
+        <svg style="width:0;height:0;position:absolute;" aria-hidden="true" focusable="false">
+            <linearGradient id="progress-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#a78bfa" />
+                <stop offset="100%" stop-color="#3b82f6" />
+            </linearGradient>
+        </svg>
+    </div>
+
+    <!-- Script File -->
+    <script src="app.js"></script>
+</body>
+</html>
