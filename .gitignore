@@ -21,7 +21,11 @@ linux_version/temp_downloads/
 
 # Python caches and metadata
 __pycache__/
+**/__pycache__/
+*.pyc
 app/__pycache__/
+app/gui/__pycache__/
+app/gui/widgets/__pycache__/
 linux_version/app/__pycache__/
 .metadata_cache.json
 *.metadata_cache.json

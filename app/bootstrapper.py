@@ -22,7 +22,7 @@ def ensure_folders():
 
 def install_dependencies():
     """Ensure required Python packages are installed."""
-    required = ["fastapi", "uvicorn", "psutil"]
+    required = ["PySide6", "psutil", "Pillow"]
     missing = []
     for pkg in required:
         try:
