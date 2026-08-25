@@ -22,7 +22,7 @@ def ensure_folders():
 
 def install_dependencies():
     """Ensure required Python packages are installed."""
-    required = ["PySide6", "psutil", "Pillow"]
+    required = ["PySide6", "psutil", "Pillow", "numpy", "onnxruntime-directml"]
     missing = []
     for pkg in required:
         try:
@@ -172,6 +172,26 @@ def bootstrap_realesrgan():
         if os.path.exists(os.path.join(TEMP_DIR, "realesrgan_extract")):
             shutil.rmtree(os.path.join(TEMP_DIR, "realesrgan_extract"), ignore_errors=True)
 
+def bootstrap_onnx_models():
+    """Ensure ONNX models for TensorRT / DirectML FP16 RAM streaming are downloaded."""
+    models_onnx_dir = os.path.join(BIN_DIR, "models_onnx")
+    os.makedirs(models_onnx_dir, exist_ok=True)
+    
+    models = {
+        "realesr-general-x4v3.onnx": "https://huggingface.co/jonathanst29/tinier-upscale-models/resolve/main/realesr-general-x4v3.onnx",
+        "realesrgan-x4plus.onnx": "https://huggingface.co/jonathanst29/tinier-upscale-models/resolve/main/realesrgan-x4plus.onnx"
+    }
+    
+    for name, url in models.items():
+        dest = os.path.join(models_onnx_dir, name)
+        if not os.path.exists(dest) or os.path.getsize(dest) < 1000:
+            try:
+                download_with_progress(url, dest, f"ONNX Model ({name})")
+            except Exception as e:
+                print(f"[-] Warning: Failed to download {name}: {e}")
+                
+    return True
+
 def cleanup():
     """Delete downloaded temporary zip files."""
     if os.path.exists(TEMP_DIR):
@@ -189,6 +209,7 @@ def run_bootstrap():
     
     ffmpeg_ok = bootstrap_ffmpeg()
     realesrgan_ok = bootstrap_realesrgan()
+    onnx_ok = bootstrap_onnx_models()
     
     cleanup()
     

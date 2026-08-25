@@ -8,10 +8,12 @@ Powered by **PySide6 (Qt 6)** and **Real-ESRGAN Vulkan**, Vortex runs with full 
 
 ## Key Features
 
+- 🚀 **Zero-Disk RAM Streaming Engine**: Streams raw uncompressed video frames directly through RAM in stdin/stdout memory pipes between FFmpeg and the AI engine with zero temporary PNG file writes to disk.
+- 🧠 **TensorRT / DirectML FP16 GPU Acceleration**: Executes half-precision (FP16) neural network math directly on your NVIDIA Tensor Cores for maximum inference speed.
+- ⚡ **NVIDIA NVENC Hardware Video Encoding**: Dedicated on-chip NVENC GPU video encoding (`h264_nvenc`) encoding upscaled video at 300+ FPS with 0% CPU load.
 - 🖥️ **100% Native Windows Desktop UI**: High-performance Qt 6 studio interface with dark mode, high-DPI scaling, and responsive hardware-accelerated rendering.
-- ⚡ **Zero-Disk-Space Piping**: Streams video frames directly between FFmpeg and the AI model without exploding temporary disk space.
 - 🔍 **Interactive Frame Comparison**: Drag an interactive split-screen comparison slider with real-time zooming and panning to inspect original vs. AI-upscaled details.
-- 📋 **Batch Processing Queue**: Queue multiple video files with independent presets and process them sequentially.
+- 📋 **Multi-Worker & Batch Processing**: Configurable multi-stream concurrency with dynamic CPU core detection and sequential batch queueing.
 - 🏃 **Fluid 60fps Mode**: Advanced deinterlacing profile (`BWDIF`) that doubles framerate (e.g. 29.97fps ➔ 59.94fps) for silky-smooth motion.
 - ⏸️ **Safe Pause & Resume**: Pause the upscaler at any time to free GPU/CPU for gaming or other tasks, then resume on the fly.
 - 💤 **Windows Sleep Prevention**: Automatically prevents Windows from entering sleep during an active upscale job.

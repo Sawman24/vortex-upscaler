@@ -56,8 +56,8 @@ class UpscaleJob:
         self._frame_lock = threading.Lock()
         self._chunk_progress = {}  # chunk_idx -> current_frames_done
         
-        # Chunk settings
-        self.chunk_size = 300  # 10 seconds of 30fps video
+        # Chunk settings (1500 frames = ~50s of video, optimal for GPU continuous throughput)
+        self.chunk_size = 1500
         
     def get_metadata(self):
         """Analyze the input file to gather metadata for scaling and frame count."""
@@ -275,7 +275,7 @@ class UpscaleJob:
                 self.eta = remaining_frames / self.fps if self.fps > 0 else 0.0
 
     def _process_chunk_worker(self, chunk_idx, total_chunks, worker_id, target_fps, deinterlace_filter, w, h, model, chunks_dir):
-        """Processes a single chunk within an isolated worker directory."""
+        """Processes a single chunk within an isolated worker stream."""
         if self._stop_event.is_set():
             return chunk_idx, False
             
@@ -289,6 +289,50 @@ class UpscaleJob:
             self._update_aggregate_stats()
             return chunk_idx, True
             
+        engine_type = self.settings.get("engine", "tensorrt")
+        use_nvenc = self.settings.get("encoder", "nvenc") == "nvenc"
+        start_frame = chunk_idx * self.chunk_size
+        source_start_seconds = start_frame / target_fps
+        
+        # 1. TENSORRT / DIRECTML ZERO-DISK RAM STREAMING PATH
+        if engine_type == "tensorrt":
+            try:
+                from app.engine_tensorrt import TensorRTRamEngine
+                self.log(f"[*] [Worker {worker_id+1}] Streaming Chunk {chunk_idx+1}/{total_chunks} via TensorRT FP16 RAM Pipe...")
+                
+                # Model name mapping
+                model_onnx_name = "realesr-general-x4v3" if "anime" in model or "v3" in model else "realesrgan-x4plus"
+                ram_engine = TensorRTRamEngine(model_name=model_onnx_name)
+                
+                def _prog_cb(done_count):
+                    with self._frame_lock:
+                        self._chunk_progress[chunk_idx] = done_count
+                    self._update_aggregate_stats()
+                    
+                frames_done = ram_engine.process_chunk_stream(
+                    input_file=self.input_file,
+                    output_chunk=chunk_file,
+                    start_seconds=source_start_seconds,
+                    chunk_frames=self.chunk_size,
+                    target_fps=target_fps,
+                    deinterlace_filter=deinterlace_filter,
+                    target_w=w,
+                    target_h=h,
+                    use_nvenc=use_nvenc,
+                    progress_callback=_prog_cb,
+                    stop_event=self._stop_event,
+                    pause_event=self._pause_event,
+                    register_proc=self._register_proc,
+                    unregister_proc=self._unregister_proc
+                )
+                
+                self.log(f"[+] [Worker {worker_id+1}] Chunk {chunk_idx+1}/{total_chunks} streamed in RAM successfully ({frames_done} frames).")
+                return chunk_idx, True
+            except Exception as e:
+                self.log(f"[-] [Worker {worker_id+1}] Error in TensorRT RAM stream: {e}. Falling back to Vulkan engine...")
+                # Fallback to Vulkan pipeline below
+        
+        # 2. VULKAN MULTI-WORKER DISK PIPELINE
         worker_dir = os.path.join(TEMP_DIR, f"worker_{worker_id}")
         frames_dir = os.path.join(worker_dir, f"frames_c{chunk_idx}")
         upscaled_dir = os.path.join(worker_dir, f"upscaled_c{chunk_idx}")
@@ -306,10 +350,10 @@ class UpscaleJob:
             
             self.log(f"[*] [Worker {worker_id+1}] Processing Chunk {chunk_idx+1}/{total_chunks} (Frames {start_frame} - {start_frame+self.chunk_size})...")
             
-            # 1. Extract deinterlaced frames
+            # 1. Extract deinterlaced frames with fast compression and instant keyframe seek
             cmd_extract = (
-                f'"{self.ffmpeg_path}" -hide_banner -y -ss {source_start_seconds:.6f} -i "{self.input_file}" '
-                f'-vframes {self.chunk_size} -vf "{deinterlace_filter}" "{frames_dir}/frame_%06d.png"'
+                f'"{self.ffmpeg_path}" -hide_banner -y -noaccurate_seek -ss {source_start_seconds:.6f} -i "{self.input_file}" '
+                f'-vframes {self.chunk_size} -vf "{deinterlace_filter}" -compression_level 1 "{frames_dir}/frame_%06d.png"'
             )
             subprocess.check_call(cmd_extract, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             
@@ -318,41 +362,34 @@ class UpscaleJob:
                 self.log(f"[-] Chunk {chunk_idx+1} yielded 0 frames (end of stream).")
                 return chunk_idx, True
                 
-            # 2. Run Real-ESRGAN Vulkan AI inference
+            # 2. Run Real-ESRGAN Vulkan AI inference with multi-threaded I/O (-j 4:4:4)
             models_dir = os.path.join(BIN_DIR, "models")
-            cmd_upscale = f'"{self.realesrgan_path}" -i "{frames_dir}" -o "{upscaled_dir}" -m "{models_dir}" -n {model} -s 4'
+            cmd_upscale = f'"{self.realesrgan_path}" -i "{frames_dir}" -o "{upscaled_dir}" -m "{models_dir}" -n {model} -s 4 -j 4:4:4'
             
             proc = subprocess.Popen(
                 cmd_upscale,
                 shell=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL
             )
             self._register_proc(proc)
             
-            # Monitor progress
+            # Non-blocking real-time progress monitor
             while proc.poll() is None:
                 if self._stop_event.is_set():
                     break
                 self._pause_event.wait()
                 
-                # Drain line
                 try:
-                    proc.stdout.readline()
+                    if os.path.exists(upscaled_dir):
+                        upscaled_count = len(os.listdir(upscaled_dir))
+                        with self._frame_lock:
+                            self._chunk_progress[chunk_idx] = upscaled_count
+                        self._update_aggregate_stats()
                 except Exception:
                     pass
                     
-                try:
-                    upscaled_count = len(os.listdir(upscaled_dir))
-                    with self._frame_lock:
-                        self._chunk_progress[chunk_idx] = upscaled_count
-                    self._update_aggregate_stats()
-                except Exception:
-                    pass
-                    
-                time.sleep(0.1)
+                time.sleep(0.15)
                 
             exit_code = proc.wait()
             self._unregister_proc(proc)
@@ -363,11 +400,12 @@ class UpscaleJob:
             if exit_code != 0:
                 raise RuntimeError(f"Real-ESRGAN Vulkan failed on chunk {chunk_idx+1} with code {exit_code}")
                 
-            # 3. Encode chunk to MP4
+            # 3. Encode chunk to MP4 using NVIDIA NVENC GPU hardware encoder
+            encoder_codec = "-c:v h264_nvenc -cq 18 -preset p4" if use_nvenc else "-c:v libx264 -crf 18 -preset fast"
             cmd_encode = (
                 f'"{self.ffmpeg_path}" -hide_banner -y -f image2 -framerate {target_fps:.6f} '
                 f'-i "{upscaled_dir}/frame_%06d.png" -vf "scale={w}:{h}:flags=lanczos,format=yuv420p" '
-                f'-c:v libx264 -crf 18 -preset medium "{chunk_file}"'
+                f'{encoder_codec} "{chunk_file}"'
             )
             subprocess.check_call(cmd_encode, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             

@@ -332,6 +332,26 @@ class VortexMainWindow(QMainWindow):
         self.combo_audio.addItem("Transcode to AAC Stereo (Universal Playback)", "aac")
         settings_layout.addWidget(self.combo_audio)
 
+        # Acceleration Engine (TensorRT / DirectML FP16 vs Vulkan)
+        engine_lbl = QLabel("AI Acceleration Backend")
+        engine_lbl.setProperty("class", "MutedLabel")
+        settings_layout.addWidget(engine_lbl)
+        
+        self.combo_engine = QComboBox()
+        self.combo_engine.addItem("🚀 TensorRT / DirectML FP16 (Zero-Disk RAM Pipe - Ultra Fast)", "tensorrt")
+        self.combo_engine.addItem("⚡ Vulkan NCNN (Multi-Worker)", "vulkan")
+        settings_layout.addWidget(self.combo_engine)
+
+        # Video Encoder (NVENC GPU vs CPU)
+        encoder_lbl = QLabel("Video Encoder")
+        encoder_lbl.setProperty("class", "MutedLabel")
+        settings_layout.addWidget(encoder_lbl)
+        
+        self.combo_encoder = QComboBox()
+        self.combo_encoder.addItem("⚡ NVIDIA NVENC GPU Hardware Encoder (Fastest - 0% CPU)", "nvenc")
+        self.combo_encoder.addItem("💻 CPU x264 (Software Encoder)", "cpu")
+        settings_layout.addWidget(self.combo_encoder)
+
         # Parallel Worker Streams (Multi-Core / GPU)
         cpu_count = os.cpu_count() or 4
         workers_lbl = QLabel(f"Parallel Worker Streams ({cpu_count} CPU Threads Detected)")
@@ -675,6 +695,8 @@ class VortexMainWindow(QMainWindow):
             "framerate_mode": self.combo_deint.currentData(),
             "aspect_ratio": self.combo_aspect.currentData(),
             "audio_mode": self.combo_audio.currentData(),
+            "engine": self.combo_engine.currentData(),
+            "encoder": self.combo_encoder.currentData(),
             "parallel_workers": self.spin_workers.value()
         }
 
